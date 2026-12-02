@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-02
+
+Host-tested: `test_watchdog` covers a stamp 1 ms after the check's time, and
+the same across the millis() wrap.
+
 ### Fixed
 - `CommandWatchdog::check()` no longer trips a watchdog that is being fed
   (#6). The caller reads `nowMs` before `check()` masks interrupts, so an
