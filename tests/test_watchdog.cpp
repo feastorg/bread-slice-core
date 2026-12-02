@@ -73,6 +73,28 @@ int main()
         CHECK(wd.check(0x00000024UL));  // 100 ms later
     }
 
+    // A stamp newer than the check's time is fresh, not 49 days old. The
+    // caller reads millis() before check() masks interrupts, so an ISR's
+    // stamp can land in between, 1 ms later once the counter ticks.
+    {
+        bsc::CommandWatchdog wd;
+        wd.arm(10000, 0);
+        wd.stamp(5001);
+        CHECK(!wd.check(5000));
+        CHECK(!wd.tripped());
+        CHECK(!wd.check(15000)); // 9999 ms after the stamp
+        CHECK(wd.check(15001));  // 10000 ms after the stamp
+    }
+
+    // The same across the millis() wrap: a stamp at 0 checked at 0xFFFFFFFF.
+    {
+        bsc::CommandWatchdog wd;
+        wd.arm(100, 0xFFFFFFF0UL);
+        wd.stamp(0x00000000UL);
+        CHECK(!wd.check(0xFFFFFFFFUL));
+        CHECK(wd.check(0x00000064UL)); // 100 ms after the stamp
+    }
+
     // The count wraps at 255.
     {
         bsc::CommandWatchdog wd;

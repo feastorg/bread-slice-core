@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+### Fixed
+- `CommandWatchdog::check()` no longer trips a watchdog that is being fed
+  (#6). The caller reads `nowMs` before `check()` masks interrupts, so an
+  ISR's stamp could land 1 ms after it, and the unsigned elapsed time then
+  read as 4294967295 ms. Elapsed is now signed, so a stamp newer than `nowMs`
+  is fresh. That still holds across the millis() wrap.
+
 ## [0.2.0] - 2026-10-31
 
 Host-tested only: the amber has not been seen on a board, and no Slice uses
