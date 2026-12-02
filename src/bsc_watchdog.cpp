@@ -30,8 +30,14 @@ bool CommandWatchdog::check(unsigned long nowMs)
     BSC_ATOMIC
     {
         // Elapsed time in 32 bits, the width of millis() on AVR, so it stays
-        // right across the 49-day wrap on any host.
-        if (timeoutMs_ != 0 && !tripped_ && (uint32_t)(nowMs - lastStampMs_) >= timeoutMs_)
+        // right across the 49-day wrap on any host. Signed: the caller reads
+        // nowMs before this window, so an ISR's stamp can land in between and
+        // be newer than nowMs. Unsigned, that 1 ms in the future read as
+        // 4294967295 ms elapsed and tripped a fed watchdog. A timeout is at
+        // most 65535 ms and this runs every pass, so a real elapsed time never
+        // nears 2^31.
+        const int32_t elapsed = (int32_t)(uint32_t)(nowMs - lastStampMs_);
+        if (timeoutMs_ != 0 && !tripped_ && elapsed >= (int32_t)timeoutMs_)
         {
             tripped_ = true;
             tripCount_++;
