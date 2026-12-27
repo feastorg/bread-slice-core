@@ -58,7 +58,7 @@ Arming, disarming and re-arming leave a trip set. `arm()`, `stamp()` and
 One WS2812B on D5, on an ATmega328P or ATmega4809 at 16 MHz; anything else
 fails to build. `begin()`, then `set(Boot)` (blue), `set(Running)` (green),
 `set(EStop)` (red) or `set(Hold)` (amber). A frame goes out only when the state
-changes; interrupts are off for about 32 us while it does.
+changes; interrupts are off for 32 to 37 us while it does.
 
 From the main loop, `set(StatusLed::stateFor(estop.asserted(), hold))` picks
 the state, where `hold` is a command-watchdog trip or a latched fault: red
