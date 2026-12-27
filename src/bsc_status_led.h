@@ -3,14 +3,33 @@
 // some boards D5 is another signal (Slice_DCMT gen1 uses it for motor 1's
 // direction).
 //
-// The bit loop is cycle-counted at 16 MHz. Per bit: 20 cycles (1.25 us),
-// high for 5 cycles (312 ns) for a 0 and 12 cycles (750 ns) for a 1, inside
-// the WS2812B windows of 250-550 ns and 650-950 ns. out, nop, sbrs, lsl, dec
-// and brne take the same cycles on the ATmega328P (AVRe) and the ATmega4809
-// (AVRxt), so one loop serves both; st would not, which is why the port is
-// written with out.
+// The bit loop is cycle-counted at 16 MHz, 62.5 ns a cycle. The boards carry two
+// parts, the side-emitting WS2812B-4020 and, on older boards, the WS2812B in a
+// 5050 package. In ns, with the limits of the 4020's data sheet and of the two
+// WS2812B sheets, whose editions differ, and of the SK6812SIDE-A's:
 //
-// Interrupts are off for a frame, about 32 us. StatusLed writes only when the
+//             cycles     ns  WS2812B-4020   WS2812B, 5050         SK6812SIDE-A
+//   0, high        5    312       220-380   220-380   250-550     250-400
+//   0, low        15    937      580-1000  750-1600  700-1000     800 or more
+//   1, high       13    812      580-1000  750-1600   650-950     700-1000
+//   1, low        10    625      580-1000   220-420   300-600     250 or more
+//
+// The SK6812SIDE-A, a second source, also asks for 1200 ns or more for a whole
+// bit: 1250 and 1437 here. Only the low of a 1 cannot meet all of them. It meets
+// the 4020's: too long is the harmless side, since a low ends a frame only after
+// 50 us (280 us on the 4020). For the same reason the longer low between two
+// bytes does no harm.
+//
+// out, nop, sbrs, lsl, brcc, rjmp, dec and brne take the same cycles on the
+// ATmega328P (AVRe) and the ATmega4809 (AVRxt), so one loop serves both; st
+// would not, which is why the port is written with out.
+//
+// No test in this repository measures these times: the host tests replace the
+// loop, and CI only compiles it. After a change here, count the cycles in the
+// disassembly or run the firmware in a simulator.
+//
+// Interrupts are off for a frame, 32 to 37 us by its colour: less than a
+// character at 115200 baud (87 us). StatusLed writes only when the
 // state changes.
 #ifndef BSC_STATUS_LED_H
 #define BSC_STATUS_LED_H
@@ -127,11 +146,16 @@ public:
                 "sbrs %[v], 7\n\t"
                 "out  %[port], %[lo]\n\t" // 5: low for a 0 bit
                 "lsl  %[v]\n\t"
+                "brcc 2f\n\t" // a 0 bit is low already
                 "nop\n\tnop\n\tnop\n\tnop\n\tnop\n\t"
-                "out  %[port], %[lo]\n\t" // 12: low for a 1 bit
+                "out  %[port], %[lo]\n\t" // 13: low for a 1 bit
+                "rjmp 3f\n"
+                "2:\n\t"
+                "nop\n\tnop\n\tnop\n\tnop\n"
+                "3:\n\t"
                 "nop\n\tnop\n\tnop\n\tnop\n\t"
                 "dec  %[n]\n\t"
-                "brne 1b\n\t" // 20: next bit
+                "brne 1b\n\t" // next bit: 20 after a 0, 23 after a 1
                 : [v] "+r"(v), [n] "=&d"(n)
                 : [port] "I"(_SFR_IO_ADDR(BSC_STATUS_LED_OUT)), [hi] "r"(hi), [lo] "r"(lo));
         }

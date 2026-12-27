@@ -5,6 +5,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+Measured in the compiled code, in a simulated ATmega328P and by counting the
+cycles for the ATmega4809. Not seen on a board.
+
+### Fixed
+- `bsc::StatusLed` keeps the line low for 625 ns after a 1 bit, not 500. The
+  WS2812B-4020 data sheet asks for 580 ns to 1 us. The high of a 1 is now
+  812 ns, before 750: that was the very minimum of one WS2812B sheet. A 0 bit
+  is as before.
+
 ## [0.2.1] - 2026-12-02
 
 Host-tested: `test_watchdog` covers a stamp 1 ms after the check's time, and
