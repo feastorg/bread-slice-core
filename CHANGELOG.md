@@ -8,6 +8,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow
 Measured in the compiled code, in a simulated ATmega328P and by counting the
 cycles for the ATmega4809. Not seen on a board.
 
+### Added
+- `bsc::StatusLedOn<Pin>`: the status LED on D3 to D13 or A0 to A5, chosen when
+  the sketch is compiled. `bsc::StatusLed` is still the LED on D5.
+  A forward declaration `class StatusLed;` no longer compiles: include the
+  header.
+- Host tests: `begin()` records its pin in `bsc_host_led_pin`.
+
 ### Fixed
 - `bsc::StatusLed` keeps the line low for 625 ns after a 1 bit, not 500. The
   WS2812B-4020 data sheet asks for 580 ns to 1 us. The high of a 1 is now

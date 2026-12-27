@@ -1,7 +1,10 @@
-// The BREADS status LED: one WS2812B on D5, GRB order, 800 kHz. Include this
-// header only on a board that has the LED: it drives D5 as an output, and on
-// some boards D5 is another signal (Slice_DCMT gen1 uses it for motor 1's
-// direction).
+// The BREADS status LED: one WS2812B, GRB order, 800 kHz. StatusLed is the LED on
+// D5, StatusLedOn<12> one on D12. Each drives its pin as an output, so use StatusLed
+// only on a board that has the LED on D5: on some boards D5 is another signal
+// (Slice_DCMT gen1 uses it for motor 1's direction).
+//
+// The pin is a template argument, not a run-time one, since the bit loop writes
+// the port with out, which takes a fixed address.
 //
 // The bit loop is cycle-counted at 16 MHz, 62.5 ns a cycle. The boards carry two
 // parts, the side-emitting WS2812B-4020 and, on older boards, the WS2812B in a
@@ -40,6 +43,7 @@
 // Host tests: frames are recorded instead of sent.
 inline uint8_t bsc_host_led_frame[3];
 inline int bsc_host_led_writes;
+inline int bsc_host_led_pin = -1; // that begin() has made an output
 #else
 #include <Arduino.h>
 
@@ -47,14 +51,22 @@ inline int bsc_host_led_writes;
 #error "bsc_status_led.h is cycle-counted for 16 MHz"
 #endif
 
+// D0 to A5: the I/O address of the pin's output register, times 8, plus its bit.
+// The direction register is one address below it on both.
 #if defined(__AVR_ATmega4809__)
-#define BSC_STATUS_LED_OUT VPORTB_OUT // D5 is PB2 on the Nano Every
-#define BSC_STATUS_LED_DIR VPORTB_DIR
-#define BSC_STATUS_LED_BIT 2
+constexpr uint8_t bsc_status_led_pins[] = { // the Nano Every
+    0x09 << 3 | 5, 0x09 << 3 | 4, 0x01 << 3 | 0, 0x15 << 3 | 5, 0x09 << 3 | 6, // PC5 PC4 PA0 PF5 PC6
+    0x05 << 3 | 2, 0x15 << 3 | 4, 0x01 << 3 | 1, 0x11 << 3 | 3, 0x05 << 3 | 0, // PB2 PF4 PA1 PE3 PB0
+    0x05 << 3 | 1, 0x11 << 3 | 0, 0x11 << 3 | 1, 0x11 << 3 | 2, 0x0D << 3 | 3, // PB1 PE0 PE1 PE2 PD3
+    0x0D << 3 | 2, 0x0D << 3 | 1, 0x0D << 3 | 0, 0x15 << 3 | 2, 0x15 << 3 | 3, // PD2 PD1 PD0 PF2 PF3
+};
 #elif defined(__AVR_ATmega328P__)
-#define BSC_STATUS_LED_OUT PORTD // D5 is PD5 on the Nano
-#define BSC_STATUS_LED_DIR DDRD
-#define BSC_STATUS_LED_BIT 5
+constexpr uint8_t bsc_status_led_pins[] = { // the Nano
+    0x0B << 3 | 0, 0x0B << 3 | 1, 0x0B << 3 | 2, 0x0B << 3 | 3, 0x0B << 3 | 4, // PD0 to PD4
+    0x0B << 3 | 5, 0x0B << 3 | 6, 0x0B << 3 | 7, 0x05 << 3 | 0, 0x05 << 3 | 1, // PD5 to PD7, PB0, PB1
+    0x05 << 3 | 2, 0x05 << 3 | 3, 0x05 << 3 | 4, 0x05 << 3 | 5, 0x08 << 3 | 0, // PB2 to PB5, PC0
+    0x08 << 3 | 1, 0x08 << 3 | 2, 0x08 << 3 | 3, 0x08 << 3 | 4, 0x08 << 3 | 5, // PC1 to PC5
+};
 #else
 #error "bsc_status_led.h supports the ATmega328P and ATmega4809 only"
 #endif
@@ -63,8 +75,13 @@ inline int bsc_host_led_writes;
 namespace bsc
 {
 
-class StatusLed
+// The LED on Pin: 3 to 13 for D3 to D13, 14 to 19 for A0 to A5.
+template <uint8_t Pin>
+class StatusLedOn
 {
+    static_assert(Pin >= 3, "D0 and D1 are the serial port, D2 is the e-stop input");
+    static_assert(Pin <= 19, "the status LED takes D3 to D13 and A0 to A5");
+
 public:
     enum State : uint8_t
     {
@@ -84,12 +101,14 @@ public:
         return hold ? Hold : Running;
     }
 
-    // Drives D5 low as an output.
+    // Drives the pin low as an output.
     void begin()
     {
-#if !defined(BSC_HOST_TEST)
-        BSC_STATUS_LED_OUT &= (uint8_t)~_BV(BSC_STATUS_LED_BIT);
-        BSC_STATUS_LED_DIR |= _BV(BSC_STATUS_LED_BIT);
+#if defined(BSC_HOST_TEST)
+        bsc_host_led_pin = Pin;
+#else
+        _SFR_IO8(Out) &= (uint8_t)~Mask;
+        _SFR_IO8(Out - 1) |= Mask;
 #endif
     }
 
@@ -132,8 +151,8 @@ public:
         cli();
         // Read the port with interrupts off, so the frame rewrites the other
         // pins on it with the values they already hold.
-        const uint8_t hi = BSC_STATUS_LED_OUT | _BV(BSC_STATUS_LED_BIT);
-        const uint8_t lo = BSC_STATUS_LED_OUT & (uint8_t)~_BV(BSC_STATUS_LED_BIT);
+        const uint8_t hi = _SFR_IO8(Out) | Mask;
+        const uint8_t lo = _SFR_IO8(Out) & (uint8_t)~Mask;
         for (uint8_t i = 0; i < 3; i++)
         {
             uint8_t v = frame[i];
@@ -157,15 +176,21 @@ public:
                 "dec  %[n]\n\t"
                 "brne 1b\n\t" // next bit: 20 after a 0, 23 after a 1
                 : [v] "+r"(v), [n] "=&d"(n)
-                : [port] "I"(_SFR_IO_ADDR(BSC_STATUS_LED_OUT)), [hi] "r"(hi), [lo] "r"(lo));
+                : [port] "I"(Out), [hi] "r"(hi), [lo] "r"(lo));
         }
         SREG = sreg;
 #endif
     }
 
 private:
+#if !defined(BSC_HOST_TEST)
+    static constexpr uint8_t Out = bsc_status_led_pins[Pin] >> 3;
+    static constexpr uint8_t Mask = 1 << (bsc_status_led_pins[Pin] & 7);
+#endif
     uint8_t last_ = 0xFF;
 };
+
+using StatusLed = StatusLedOn<5>;
 
 } // namespace bsc
 
