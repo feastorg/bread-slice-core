@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-27
+
 Measured in the compiled code, in a simulated ATmega328P and by counting the
 cycles for the ATmega4809. Not seen on a board.
 
