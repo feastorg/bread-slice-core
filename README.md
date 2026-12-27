@@ -56,7 +56,13 @@ Arming, disarming and re-arming leave a trip set. `arm()`, `stamp()` and
 ### Status LED (`bsc::StatusLed`)
 
 One WS2812B on D5, on an ATmega328P or ATmega4809 at 16 MHz; anything else
-fails to build. `begin()`, then `set(Boot)` (blue), `set(Running)` (green),
+fails to build. On a board with the LED on another pin, use
+`bsc::StatusLedOn<12>` instead, here for D12. It takes 3 to 13 and 14 to 19
+(A0 to A5); D0 and D1 (serial) and D2 (the e-stop input) fail to build too.
+The states belong to each pin: write `led.set(led.Boot)` and
+`led.set(led.stateFor(...))` there, not `StatusLed::`.
+
+`begin()`, then `set(Boot)` (blue), `set(Running)` (green),
 `set(EStop)` (red) or `set(Hold)` (amber). A frame goes out only when the state
 changes; interrupts are off for 32 to 37 us while it does.
 

@@ -6,7 +6,7 @@
 
 static bsc::EStop estop(2);
 static bsc::CommandWatchdog watchdog;
-static bsc::StatusLed led;
+static bsc::StatusLed led; // on D5; bsc::StatusLedOn<12> for one on D12
 
 static void driveOutputsSafe() {}
 

@@ -14,7 +14,9 @@ static bool frame(uint8_t g, uint8_t r, uint8_t b)
 int main()
 {
     StatusLed led;
+    CHECK(bsc_host_led_pin == -1);
     led.begin();
+    CHECK(bsc_host_led_pin == 5);
     CHECK(bsc_host_led_writes == 0);
 
     led.set(StatusLed::Boot);
@@ -44,6 +46,13 @@ int main()
     CHECK(StatusLed::stateFor(false, true) == StatusLed::Hold);
     CHECK(StatusLed::stateFor(true, false) == StatusLed::EStop);
     CHECK(StatusLed::stateFor(true, true) == StatusLed::EStop);
+
+    // On another pin: the same colours, with a memory of its own.
+    bsc::StatusLedOn<12> other;
+    other.begin();
+    CHECK(bsc_host_led_pin == 12 && bsc_host_led_writes == 5);
+    other.set(other.stateFor(true, false));
+    CHECK(bsc_host_led_writes == 6 && frame(0, 50, 0));
 
     CHECK_DONE();
 }
